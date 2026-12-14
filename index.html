@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>招牌一眼清 SignCheck</title>
+<style>
+  :root{--ink:#1c2321;--paper:#f6f1e7;--accent:#c8401f;--gold:#d9a441;--card:#fffdf8;--muted:#6b6f6a}
+  *{box-sizing:border-box} body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--paper);color:var(--ink)}
+  header{padding:28px 20px 8px;text-align:center}
+  h1{margin:0;font-size:30px;letter-spacing:2px} h1 span{color:var(--accent)}
+  .sub{color:var(--muted);margin-top:6px;font-size:14px}
+  main{max-width:760px;margin:0 auto;padding:16px 16px 48px}
+  .card{background:var(--card);border:1px solid #e5dcc8;border-radius:14px;padding:18px;margin:14px 0;box-shadow:0 2px 10px rgba(0,0,0,.04)}
+  .card h2{margin:0 0 12px;font-size:17px}
+  .drop{border:2px dashed #cbbfa3;border-radius:12px;padding:34px 16px;text-align:center;color:var(--muted);cursor:pointer}
+  .drop:hover{border-color:var(--accent);color:var(--accent)}
+  img.preview{width:100%;border-radius:10px;display:none}
+  .stage{background:#222;border-radius:10px;padding:18px;text-align:center;overflow:hidden;display:none}
+  .stage img{max-width:100%;border-radius:4px;transition:width .15s,filter .15s}
+  .row{display:flex;align-items:center;gap:12px;margin:12px 0}
+  .row label{width:110px;font-size:14px}
+  input[type=range]{flex:1;accent-color:var(--accent)}
+  .val{width:64px;text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
+  .total{text-align:center;padding:8px 0}
+  .total .num{font-size:56px;font-weight:800;color:var(--accent);line-height:1}
+  .total .band{font-size:16px;margin-top:6px}
+  .note{font-size:13px;color:var(--muted);line-height:1.7}
+  .fix li{margin:6px 0;line-height:1.6}
+  button{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:12px 20px;font-size:15px;cursor:pointer;width:100%}
+  button:disabled{background:#c9c2b2;cursor:not-allowed}
+  footer{text-align:center;color:var(--muted);font-size:12px;padding:0 20px 30px}
+</style>
+</head>
+<body>
+<header>
+  <h1>招牌<span>一眼清</span></h1>
+  <div class="sub">SignCheck — Can they read your sign from across the street?<br>上传店面照片，看看你的招牌站街对面能不能看清。</div>
+</header>
+<main>
+  <section class="card">
+    <h2>1. 上传店面照片</h2>
+    <div class="drop" id="drop">点这里选择照片，或把照片拖进来<br><small>站街对面拍的门头照效果最好</small></div>
+    <input type="file" id="file" accept="image/*" hidden>
+    <img class="preview" id="preview" alt="店面照片预览">
+  </section>
+
+  <section class="card">
+    <h2>2. 远看模拟：站在街对面看</h2>
+    <div class="stage" id="stage"><img id="far" alt="远看模拟"></div>
+    <div class="row"><label>距离</label><input type="range" id="dist" min="5" max="40" value="18"><span class="val" id="distVal">18 米</span></div>
+    <p class="note">拖动距离，模拟顾客站在街对面看到的招牌大小和清晰度。店名读不出来，就是招牌在白花钱。</p>
+  </section>
+
+  <section class="card">
+    <h2>3. 五项打分（每项 20 分）</h2>
+    <div id="scores"></div>
+    <div class="total"><div class="num" id="total">—</div><div class="band" id="band">上传照片后开始打分</div></div>
+    <button id="aiBtn" disabled>AI 自动打分（先上传照片）</button>
+    <p class="note" id="aiNote">上传照片后点上面按钮：填了 Nebius Token Factory 的 API Key 就走 AI 视觉模型打分；没填则用本地图像估算兜底（对比、亮度、画面复杂度），结果会标明来源。Key 只存在你这台设备的浏览器里，不上传、不进仓库。</p>
+    <div class="row"><label>Nebius Key</label><input type="password" id="apiKey" placeholder="可选，填了走真 AI 打分" style="flex:1;padding:9px 10px;border:1px solid #ddd2ba;border-radius:8px;font-size:14px"></div>
+    <p class="note" id="aiComment"></p>
+  </section>
+
+  <section class="card">
+    <h2>4. 改造清单（最便宜有效的改法优先）</h2>
+    <ul class="fix" id="fixList"><li>打分后，这里会按短板生成改造建议。</li></ul>
+  </section>
+
+  <section class="card">
+    <h2>5. 实测样例：平武 9 家真实店面（2026-12-13 实拍打分）</h2>
+    <ul class="fix">
+      <li><b>伊香园 90 分 · 隔街一眼清</b>：三字大、白字绿底、信息只留一行，教科书级。</li>
+      <li><b>尝见面 84 分</b>：黄底黑字够醒目，扣在菜单墙太满、夜里不发光。</li>
+      <li><b>鲜果园水果 78 分 / 五菱宝骏 78 分</b>：都能看清，短板是信息分散。</li>
+      <li><b>蜀票子 74 分 / 世纪天宇 73 分 / 飞鸿彩钢 72 分</b>：字大对比强，但信息堆满，隔街只剩一片颜色。</li>
+      <li><b>龙州市井火锅馆 68 分</b>：招牌在二楼太高，被一楼抢光注意力。</li>
+      <li><b>久兴装饰 62 分 · 走近才看得清</b>：黄字浅蓝底对比弱，字多又挤。最便宜改法：换深底白字、只留「久兴装饰」四字。</li>
+    </ul>
+    <p class="note">规律很清楚：高分店全是字少、字大、对比强；低分店全栽在信息堆满和对比弱。</p>
+  </section>
+</main>
+<footer>招牌一眼清 SignCheck · Merry Shipmas 参赛作品 · 20 年招牌设计经验，装进一个网页</footer>
+
+<script>
+const items=[
+ {key:'size',name:'字够不够大',fix:'把店名字放大到占满门头高度的六成以上，小字信息全部撤掉或缩小。'},
+ {key:'contrast',name:'对比够不够',fix:'字色和底色拉开明暗：深底配白/黄字，浅底配深字，别用相近色。'},
+ {key:'clutter',name:'信息挤不挤',fix:'门头只留店名，电话和经营范围挪到玻璃门或侧招上。'},
+ {key:'block',name:'遮挡与位置',fix:'避开树、电线和空调外机，招牌别装太高，视线平齐最抓眼。'},
+ {key:'night',name:'夜里亮不亮',fix:'换发光字或灯箱，夜里亮度就是免费广告位。'}
+];
+const scoresEl=document.getElementById('scores');
+items.forEach(it=>{
+  const row=document.createElement('div');row.className='row';
+  row.innerHTML=`<label>${it.name}</label><input type="range" min="0" max="20" value="12" data-key="${it.key}"><span class="val">12 / 20</span>`;
+  scoresEl.appendChild(row);
+});
+function band(t){return t>=85?'隔街一眼清':t>=70?'能看清，但有短板':t>=50?'走近才看得清':'等于没招牌';}
+function update(){
+  let total=0;const vals={};
+  document.querySelectorAll('#scores input').forEach(inp=>{
+    const v=+inp.value;total+=v;vals[inp.dataset.key]=v;
+    inp.nextElementSibling.textContent=v+' / 20';
+  });
+  document.getElementById('total').textContent=total;
+  document.getElementById('band').textContent=band(total)+'（满分 100）';
+  const weak=items.filter(it=>vals[it.key]<14).sort((a,b)=>vals[a.key]-vals[b.key]);
+  document.getElementById('fixList').innerHTML=weak.length
+    ?weak.map(it=>`<li><b>${it.name}（${vals[it.key]}/20）</b>：${it.fix}</li>`).join('')
+    :'<li>五项都不错，这块招牌隔街能看清。</li>';
+}
+scoresEl.addEventListener('input',update);update();
+
+const drop=document.getElementById('drop'),file=document.getElementById('file');
+drop.onclick=()=>file.click();
+['dragover','dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();}));
+drop.addEventListener('drop',e=>{if(e.dataTransfer.files[0])load(e.dataTransfer.files[0]);});
+file.onchange=()=>{if(file.files[0])load(file.files[0]);};
+let uploadedFile=null;
+function load(f){
+  uploadedFile=f;
+  const url=URL.createObjectURL(f);
+  const p=document.getElementById('preview');p.src=url;p.style.display='block';
+  const far=document.getElementById('far');far.src=url;
+  document.getElementById('stage').style.display='block';
+  drop.style.display='none';applyDist();
+  const btn=document.getElementById('aiBtn');btn.disabled=false;btn.textContent='AI 自动打分';
+}
+const dist=document.getElementById('dist');
+function applyDist(){
+  const d=+dist.value;
+  document.getElementById('distVal').textContent=d+' 米';
+  const far=document.getElementById('far');
+  far.style.width=Math.max(12,100-(d-5)*2.4)+'%';
+  far.style.filter=`blur(${Math.max(0,(d-12)*0.06)}px) brightness(${1-Math.max(0,d-20)*0.004})`;
+}
+dist.addEventListener('input',applyDist);applyDist();
+
+// ---- AI 自动打分：Nebius Token Factory（OpenAI 兼容接口）+ 本地估算兜底 ----
+const keyInput=document.getElementById('apiKey');
+keyInput.value=localStorage.getItem('signcheck_nebius_key')||'';
+keyInput.addEventListener('change',()=>localStorage.setItem('signcheck_nebius_key',keyInput.value.trim()));
+const aiBtn=document.getElementById('aiBtn'),aiNote=document.getElementById('aiNote'),aiComment=document.getElementById('aiComment');
+function applyScores(s,source,comment){
+  document.querySelectorAll('#scores input').forEach(inp=>{
+    const v=Math.max(0,Math.min(20,Math.round(s[inp.dataset.key]??12)));
+    inp.value=v;
+  });
+  update();
+  aiNote.textContent='打分来源：'+source+'。分数可以手动拖动微调，改造清单会跟着变。';
+  aiComment.textContent=comment||'';
+}
+function imageToDataURL(f,maxSide){
+  return new Promise((resolve,reject)=>{
+    const img=new Image();
+    img.onload=()=>{
+      const scale=Math.min(1,maxSide/Math.max(img.width,img.height));
+      const c=document.createElement('canvas');
+      c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      resolve({dataUrl:c.toDataURL('image/jpeg',0.85),canvas:c});
+    };
+    img.onerror=reject;
+    img.src=URL.createObjectURL(f);
+  });
+}
+async function scoreWithNebius(key,dataUrl){
+  const prompt='You are a sign-design expert with 20 years of experience. Look at this storefront photo and score the shop sign on five items, each 0-20: size (are the main characters big enough to read from across the street), contrast (letter color vs background), clutter (20 = only the shop name, 0 = crammed with phone numbers and slogans), block (obstruction and placement height), night (likely nighttime visibility: lightbox or lit letters score high). Reply with ONLY a JSON object, no other text: {"size":n,"contrast":n,"clutter":n,"block":n,"night":n,"comment":"one short sentence in Chinese naming the biggest problem and the cheapest fix"}';
+  const resp=await fetch('https://api.tokenfactory.nebius.com/v1/chat/completions',{
+    method:'POST',
+    headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
+    body:JSON.stringify({
+      model:'openbmb/MiniCPM-V-4_5',
+      temperature:0.2,
+      messages:[{role:'user',content:[
+        {type:'text',text:prompt},
+        {type:'image_url',image_url:{url:dataUrl}}
+      ]}]
+    })
+  });
+  if(!resp.ok)throw new Error('Nebius 接口返回 '+resp.status);
+  const data=await resp.json();
+  const text=data.choices[0].message.content;
+  const m=text.match(/\{[\s\S]*\}/);
+  if(!m)throw new Error('模型没有返回可解析的分数');
+  return JSON.parse(m[0]);
+}
+function localEstimate(canvas){
+  // 本地兜底估算：只看像素统计，不理解文字，分数仅供演示
+  const w=canvas.width,h=canvas.height;
+  const px=canvas.getContext('2d').getImageData(0,0,w,h).data;
+  let sum=0,sumSq=0,edges=0,n=0;
+  for(let y=0;y<h;y++){
+    let prev=null;
+    for(let x=0;x<w;x++){
+      const i=(y*w+x)*4;
+      const lum=0.299*px[i]+0.587*px[i+1]+0.114*px[i+2];
+      sum+=lum;sumSq+=lum*lum;n++;
+      if(prev!==null&&Math.abs(lum-prev)>60)edges++;
+      prev=lum;
+    }
+  }
+  const mean=sum/n,sd=Math.sqrt(Math.max(0,sumSq/n-mean*mean));
+  const edgeRate=edges/n;
+  const clamp=v=>Math.max(4,Math.min(19,Math.round(v)));
+  return {
+    size:clamp(10+sd/6),                 // 明暗层次越分明，大字越可能突出
+    contrast:clamp(sd/3.2),              // 整体明暗差
+    clutter:clamp(19-edgeRate*55),       // 边缘越密，信息越挤
+    block:12,                            // 本地估算看不出遮挡，给中位
+    night:clamp(mean/11),                // 画面越亮，夜间可见性估得越高
+    comment:'这是本地像素估算（没填 Nebius Key），只看对比和画面复杂度，不认识字；填上 Key 就是真 AI 看图打分。'
+  };
+}
+aiBtn.addEventListener('click',async()=>{
+  if(!uploadedFile)return;
+  aiBtn.disabled=true;aiBtn.textContent='打分中…';
+  try{
+    const {dataUrl,canvas}=await imageToDataURL(uploadedFile,1024);
+    const key=keyInput.value.trim();
+    if(key){
+      try{
+        const s=await scoreWithNebius(key,dataUrl);
+        applyScores(s,'Nebius Token Factory 视觉模型 openbmb/MiniCPM-V-4_5',s.comment);
+      }catch(e){
+        const s=localEstimate(canvas);
+        applyScores(s,'本地估算（Nebius 调用失败：'+e.message+'）',s.comment);
+      }
+    }else{
+      const s=localEstimate(canvas);
+      applyScores(s,'本地估算（未填 Nebius Key）',s.comment);
+    }
+  }finally{
+    aiBtn.disabled=false;aiBtn.textContent='重新打分';
+  }
+});
+</script>
+</body>
+</html>

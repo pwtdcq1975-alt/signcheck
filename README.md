@@ -1,0 +1,19 @@
+# SignCheck — 招牌一眼清
+
+Can they read your sign from across the street?
+
+Upload a storefront photo and SignCheck scores the shop sign on five things — letter size, contrast, information clutter, obstruction and placement, and nighttime visibility — 20 points each. It simulates the view from 5 to 40 meters away, then ends with a concrete, cheapest-first fix list.
+
+Built for Merry Shipmas (Open build + Nebius sponsor track) by a sign maker with 20 years in print advertising. Tested on 9 real storefronts photographed in Pingwu, Sichuan: best 90, worst 62. The pattern is consistent — high scorers keep it to few, big, high-contrast characters; low scorers bury the name under phone numbers, slogans and service lists.
+
+## How the AI scoring works
+
+- With a Nebius Token Factory API key entered on the page, scoring calls the OpenAI-compatible Token Factory endpoint (`https://api.tokenfactory.nebius.com/v1/chat/completions`) with the vision model `openbmb/MiniCPM-V-4_5`. The photo is downscaled in the browser and sent as a base64 image; the model returns strict JSON with the five scores and one Chinese comment naming the biggest problem and the cheapest fix.
+- The key is stored only in the visitor's own browser (`localStorage`). It is never committed to this repo and never sent anywhere except Nebius.
+- Without a key, the page falls back to a local pixel-statistics estimate (contrast, brightness, edge density as a clutter proxy) and labels the result as a local estimate, so the demo always works.
+
+## Run it
+
+Static page, no build step: open `index.html`, or serve the folder with any static host.
+
+（中文说明：上传店面照，五项各 20 分打分，模拟 5–40 米外远看效果，最后给最便宜有效的改造清单。填 Nebius Key 走真 AI 看图打分，不填走本地估算兜底并标明来源。）
