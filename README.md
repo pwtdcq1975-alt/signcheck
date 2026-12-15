@@ -11,6 +11,7 @@ Built for Merry Shipmas (Open build + Nebius sponsor track) by a sign maker with
 - With a Nebius Token Factory API key entered on the page, scoring calls the OpenAI-compatible Token Factory endpoint (`https://api.tokenfactory.nebius.com/v1/chat/completions`) with the vision model `openbmb/MiniCPM-V-4_5`. The photo is downscaled in the browser and sent as a base64 image; the model returns strict JSON with the five scores and one Chinese comment naming the biggest problem and the cheapest fix.
 - The key is stored only in the visitor's own browser (`localStorage`). It is never committed to this repo and never sent anywhere except Nebius.
 - Without a key, the page falls back to a local pixel-statistics estimate (contrast, brightness, edge density as a clutter proxy) and labels the result as a local estimate, so the demo always works.
+- The 9 Pingwu sample scores shown on the page are human scores: the author photographed each storefront on 2026-12-13 and scored them by hand on the same five criteria. They are the calibration benchmark for the AI and local-estimate scorers, not AI output. (Nebius Token Factory keys are bring-your-own; the page never ships one.)
 
 ## Run it
 
