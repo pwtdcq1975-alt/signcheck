@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SignCheck — Can they read your sign from across the street?</title>
-<!-- SignCheck v2: distance-aware scores, no-sign heuristic, per-photo obstruction, upload reset, EN/中文 -->
+<!-- SignCheck v2.1: empty state, contain preview, band guidance + v2: distance-aware scores, no-sign heuristic, per-photo obstruction, upload reset, EN/中文 -->
 <style>
   :root{--ink:#1c2321;--paper:#f6f1e7;--accent:#c8401f;--gold:#d9a441;--card:#fffdf8;--muted:#6b6f6a}
   *{box-sizing:border-box} body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--paper);color:var(--ink)}
@@ -20,16 +20,18 @@
   .drop{border:2px dashed #cbbfa3;border-radius:12px;padding:34px 16px;text-align:center;color:var(--muted);cursor:pointer;line-height:1.7}
   .drop:hover{border-color:var(--accent);color:var(--accent)}
   .drop.small{padding:12px 16px;margin-top:10px}
-  img.preview{width:100%;border-radius:10px;display:none;cursor:pointer}
+  img.preview{width:100%;height:auto;max-height:70vh;object-fit:contain;background:#222;border-radius:10px;display:none;cursor:pointer}
   .stage{background:#222;border-radius:10px;padding:18px;text-align:center;overflow:hidden;display:none}
-  .stage img{max-width:100%;border-radius:4px;transition:width .15s,filter .15s}
+  .stage img{max-width:100%;height:auto;object-fit:contain;border-radius:4px;transition:width .15s,filter .15s}
   .row{display:flex;align-items:center;gap:12px;margin:12px 0}
   .row label{width:150px;font-size:14px;flex-shrink:0}
   input[type=range]{flex:1;accent-color:var(--accent);min-width:0}
   .val{width:64px;text-align:right;font-variant-numeric:tabular-nums;font-size:14px;flex-shrink:0}
   .total{text-align:center;padding:8px 0}
   .total .num{font-size:56px;font-weight:800;color:var(--accent);line-height:1}
-  .total .band{font-size:16px;margin-top:6px}
+  .total .band{font-size:16px;margin-top:6px;line-height:1.6}
+  .empty{text-align:center;color:var(--muted);padding:22px 10px;font-size:15px;line-height:1.7}
+  #sampleList li{cursor:pointer} #sampleList li:hover{color:var(--accent)}
   .note{font-size:13px;color:var(--muted);line-height:1.7}
   .fix li{margin:6px 0;line-height:1.6}
   button{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:12px 20px;font-size:15px;cursor:pointer;width:100%}
@@ -50,6 +52,7 @@
   <section class="card">
     <h2 id="hUpload"></h2>
     <div class="drop" id="drop"></div>
+    <p class="note" id="uploadHint"></p>
     <input type="file" id="file" accept="image/*" hidden>
     <img class="preview" id="preview" alt="storefront photo preview">
   </section>
@@ -64,8 +67,9 @@
   <section class="card">
     <h2 id="hScores"></h2>
     <div class="warn" id="noSignWarn"></div>
+    <div class="empty" id="emptyState"></div>
     <div id="scores"></div>
-    <div class="total"><div class="num" id="total">—</div><div class="band" id="band"></div></div>
+    <div class="total" id="totalWrap"><div class="num" id="total">—</div><div class="band" id="band"></div></div>
     <button id="aiBtn" disabled></button>
     <p class="note" id="aiNote"></p>
     <div class="row"><label>Nebius Key</label><input type="password" id="apiKey" style="flex:1;padding:9px 10px;border:1px solid #ddd2ba;border-radius:8px;font-size:14px;min-width:0"></div>
@@ -74,6 +78,7 @@
 
   <section class="card">
     <h2 id="hFix"></h2>
+    <p class="note" id="fixEmpty"></p>
     <ul class="fix" id="fixList"></ul>
   </section>
 
@@ -93,7 +98,11 @@ const STR={
 en:{
  sub:'Can they read your sign from across the street?<br>Upload a storefront photo and see whether your sign survives the far side of the road.',
  hUpload:'1. Upload a storefront photo',
- drop:'Tap to choose a photo, or drag one in<br><small>A straight-on shot of the shopfront from across the street works best</small>',
+ drop:'Tap to choose a photo, or drag one in<br><small>Landscape, straight-on to the sign, sign filling most of the frame works best</small>',
+ uploadHint:'Photo tip: landscape orientation, straight-on to the sign, with the sign filling most of the frame.',
+ emptyState:'Upload a photo or pick a sample shop to start',
+ fixEmpty:'Nothing scored yet — no fix list until a photo or sample is assessed.',
+ sampleView:'Human-scored sample (total only, no five-item breakdown)',
  dropAgain:'Choose a different photo',
  hFar:'2. Far-view simulation: from across the street',
  distLabel:'Distance', meters:' m',
@@ -108,7 +117,7 @@ en:{
  fixPending:'After scoring, fixes appear here, weakest point first.',
  fixNone:'All five look solid at this distance — this sign reads from across the street.',
  outOf:' / 100',
- bands:[[85,'Reads from across the street'],[70,'Readable, but with weak spots'],[50,'Only readable up close'],[0,'Effectively no sign']],
+ bands:[[85,'85+ · Reads clearly from across the street'],[70,'70–84 · Basically readable — fix the weakest item first'],[50,'50–69 · Hard to read from afar — start with the fix list below'],[0,'Below 50 · Consider redoing the sign']],
  noSignBand:'No sign detected',
  noSignWarn:'<b>No sign-like text area detected</b> (local-estimate heuristic: too little text-like texture in this photo), so the score is capped low — a photo with no sign must not outscore a real shopfront. If this is a storefront, crop tighter on the sign and try again.',
  noSignFix:'<b>No sign detected</b>: upload a photo where the shop sign fills a good part of the frame — straight-on, from across the street.',
@@ -119,7 +128,7 @@ en:{
  hSamples:'5. Field samples: 9 real storefronts in Pingwu (photographed 2026-12-13 · human-scored)',
  sampleNote:'These 9 scores were given by hand by the author (20 years making signs) after photographing each storefront, using the same five criteria. They are not AI output — they are the calibration benchmark the AI and local estimate should converge toward. Shop names stay in Chinese, as painted.',
  samplePattern:'The pattern is clear: high scorers keep it to few, big, high-contrast characters; low scorers bury the name in information and weak contrast.',
- footer:'SignCheck 招牌一眼清 v2 · Merry Shipmas entry · 20 years of sign-making experience in one web page<br>v2 responds to peer feedback: distance-aware scores, no-sign detection, per-photo obstruction, upload reset, English UI.',
+ footer:'SignCheck 招牌一眼清 v2.1 · Merry Shipmas entry · 20 years of sign-making experience in one web page<br>v2 responds to peer feedback: distance-aware scores, no-sign detection, per-photo obstruction, upload reset, English UI.',
  items:{
   size:['Letter size','Make the shop name fill at least 60% of the fascia height; drop or shrink every small line.'],
   contrast:['Contrast','Separate letter and background tones hard: white/yellow on dark, dark on light — never near-matching colors.'],
@@ -135,7 +144,11 @@ en:{
 zh:{
  sub:'上传店面照片，看看你的招牌站街对面能不能看清。<br>Can they read your sign from across the street?',
  hUpload:'1. 上传店面照片',
- drop:'点这里选择照片，或把照片拖进来<br><small>站街对面拍的门头照效果最好</small>',
+ drop:'点这里选择照片，或把照片拖进来<br><small>横图、正对招牌、招牌占画面大半，效果最好</small>',
+ uploadHint:'拍照提示：横图、正对招牌、招牌占画面大半。',
+ emptyState:'上传照片或点样例店开始',
+ fixEmpty:'尚未评估，暂无改造清单。',
+ sampleView:'人工打分样例（只有总分，无五项拆分）',
  dropAgain:'换一张照片',
  hFar:'2. 远看模拟：站在街对面看',
  distLabel:'距离', meters:' 米',
@@ -150,7 +163,7 @@ zh:{
  fixPending:'打分后，这里会按短板生成改造建议。',
  fixNone:'五项在这个距离都不错，这块招牌隔街能看清。',
  outOf:'（满分 100）',
- bands:[[85,'隔街一眼清'],[70,'能看清，但有短板'],[50,'走近才看得清'],[0,'等于没招牌']],
+ bands:[[85,'85+ · 隔街清晰'],[70,'70–84 · 基本能读，先修最弱项'],[50,'50–69 · 远看吃力，先看下面改造清单'],[0,'50 以下 · 建议重做招牌']],
  noSignBand:'未检测到招牌',
  noSignWarn:'<b>未检测到招牌样的文字区域</b>（本地估算启发式：这张图里文字样纹理太少），分数已压到低分——没招牌的照片不能比真店面分还高。如果这确实是店面，把招牌裁大一点再试。',
  noSignFix:'<b>未检测到招牌</b>：请上传招牌占画面较大比例的照片，站街对面正对门头拍。',
@@ -161,7 +174,7 @@ zh:{
  hSamples:'5. 实测样例：平武 9 家真实店面（2026-12-13 实拍 · 人工打分）',
  sampleNote:'下面 9 家的分数是作者本人（20 年招牌设计经验）到店实拍后按同样五项标准人工打的，不是 AI 生成——它们是这个工具的校准基准：AI 打分和本地估算都应该向这组人工分数靠拢。',
  samplePattern:'规律很清楚：高分店全是字少、字大、对比强；低分店全栽在信息堆满和对比弱。',
- footer:'招牌一眼清 SignCheck v2 · Merry Shipmas 参赛作品 · 20 年招牌设计经验，装进一个网页<br>v2 回应同行反馈：分数随距离变化、无招牌检测、遮挡按图分析、上传可重选、英文界面。',
+ footer:'招牌一眼清 SignCheck v2.1 · Merry Shipmas 参赛作品 · 20 年招牌设计经验，装进一个网页<br>v2 回应同行反馈：分数随距离变化、无招牌检测、遮挡按图分析、上传可重选、英文界面。',
  items:{
   size:['字够不够大','把店名字放大到占满门头高度的六成以上，小字信息全部撤掉或缩小。'],
   contrast:['对比够不够','字色和底色拉开明暗：深底配白/黄字，浅底配深字，别用相近色。'],
@@ -305,7 +318,7 @@ function analyzePixels(data,w,h){
 let lang=localStorage.getItem('signcheck_lang')||'en';
 let base=null;          /* base scores at 18 m reference, null until scored */
 let noSign=false,blockKind='generic',sourceKey=null,sourceExtra='',commentText='';
-let uploadedFile=null,scoring=false;
+let uploadedFile=null,scoring=false,sampleView=null;
 const $=id=>document.getElementById(id);
 const t=()=>STR[lang];
 
@@ -342,8 +355,15 @@ function renderStatic(){
   $('sampleNote').textContent=s.sampleNote;
   $('samplePattern').textContent=s.samplePattern;
   $('footer').innerHTML=s.footer;
-  $('sampleList').innerHTML=SAMPLES.map(([name,score,zh,en])=>
-    '<li><b>'+name+' '+score+(lang==='en'?'':' 分')+'</b>：'+(lang==='en'?en:zh)+'</li>').join('');
+  $('uploadHint').textContent=s.uploadHint;
+  $('sampleList').innerHTML=SAMPLES.map(([name,score,zh,en],i)=>
+    '<li data-sample="'+i+'"><b>'+name+' '+score+(lang==='en'?'':' 分')+'</b>：'+(lang==='en'?en:zh)+'</li>').join('');
+  document.querySelectorAll('#sampleList li').forEach(li=>li.onclick=()=>{
+    const [name,score,zh,en]=SAMPLES[+li.dataset.sample];
+    sampleView={name,score,zh,en};base=null;noSign=false;sourceKey=null;commentText='';
+    renderScores();
+    document.getElementById('hScores').scrollIntoView({behavior:'smooth',block:'start'});
+  });
   KEYS.forEach(k=>sliders[k].label.textContent=s.items[k][0]);
   $('aiBtn').textContent=scoring?s.scoring:s.rescore;
   if(!sourceKey)$('aiNote').textContent=s.aiNoteDefault;
@@ -360,12 +380,28 @@ function renderScores(){
   $('noSignWarn').style.display=noSign&&base?'block':'none';
   if(noSign)$('noSignWarn').innerHTML=s.noSignWarn;
   if(!base){
+    $('aiBtn').disabled=true;
     KEYS.forEach(k=>{sliders[k].input.disabled=true;sliders[k].val.textContent='—';});
-    $('total').textContent='—';
-    $('band').textContent=scoring?s.analyzing:s.uploadFirst;
-    $('fixList').innerHTML='<li>'+(scoring?s.analyzing:s.fixPending)+'</li>';
+    if(sampleView&&!scoring){
+      $('emptyState').style.display='none';$('scores').style.display='none';
+      $('totalWrap').style.display='block';
+      $('total').textContent=sampleView.score;
+      $('band').textContent=sampleView.name+' · '+bandText(sampleView.score)+' · '+s.sampleView;
+      $('fixEmpty').style.display='none';$('fixList').style.display='block';
+      $('fixList').innerHTML='<li>'+(lang==='en'?sampleView.en:sampleView.zh)+'</li>';
+    }else{
+      $('emptyState').style.display='block';
+      $('emptyState').textContent=scoring?s.analyzing:s.emptyState;
+      $('scores').style.display='none';$('totalWrap').style.display='none';
+      $('fixList').style.display='none';$('fixList').innerHTML='';
+      $('fixEmpty').style.display='block';
+      $('fixEmpty').textContent=scoring?s.analyzing:s.fixEmpty;
+    }
     return;
   }
+  $('emptyState').style.display='none';$('scores').style.display='block';
+  $('totalWrap').style.display='block';
+  $('fixEmpty').style.display='none';$('fixList').style.display='block';
   const eff=effectiveScores(base,d),total=totalOf(eff);
   KEYS.forEach(k=>{
     sliders[k].input.disabled=false;
@@ -405,7 +441,7 @@ file.onchange=()=>{const f=file.files[0];file.value='';if(f)load(f);};
 function load(f){
   uploadedFile=f;
   /* clear every trace of the previous photo's score before analyzing the new one */
-  base=null;noSign=false;blockKind='generic';sourceKey=null;sourceExtra='';commentText='';
+  base=null;sampleView=null;noSign=false;blockKind='generic';sourceKey=null;sourceExtra='';commentText='';
   const url=URL.createObjectURL(f);
   const p=$('preview');p.src=url;p.style.display='block';
   $('far').src=url;
