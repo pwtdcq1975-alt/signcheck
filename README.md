@@ -13,6 +13,16 @@ Built for Merry Shipmas (Open build + Nebius sponsor track) by a sign maker with
 - Without a key, the page falls back to a local pixel-statistics estimate (contrast, brightness, edge density as a clutter proxy) and labels the result as a local estimate, so the demo always works.
 - The 9 Pingwu sample scores shown on the page are human scores: the author photographed each storefront on 2026-12-13 and scored them by hand on the same five criteria. They are the calibration benchmark for the AI and local-estimate scorers, not AI output. (Nebius Token Factory keys are bring-your-own; the page never ships one.)
 
+## v2 (2026-12-18, responding to peer feedback)
+
+A fellow builder (Septian Panjaya) tested three photos and found real problems; v2 fixes each one:
+
+- **Scores now move with the distance slider.** Base scores are assessed at an 18 m reference; what you see decays with simulated distance — letter size and clutter suffer most, contrast and night visibility less, placement least. (Before: 76 points at 5 m, 18 m and 40 m alike.)
+- **No-sign photos no longer score well.** The local estimate runs a text-texture heuristic (letter strokes spread edges across many rows and columns of a grid cell; a horizon line touches only a row or two). A beach sunset with no sign is flagged "No sign detected" and capped low instead of beating real storefronts. It is a heuristic and says so; cropping tighter on the sign is the suggested retry.
+- **Obstruction is measured per photo**, not a constant 12/20: busy texture above the sign band, one crowded side, or a dark mass in front of the centre each lower the score and produce a matching fix suggestion.
+- **Upload reset fixed**: the file input is cleared so the same photo can be re-chosen without refreshing, the previous score is wiped the moment a new photo is picked, and scoring runs automatically on upload.
+- **English UI by default** with a 中文 toggle (the sample shop names stay in Chinese, as painted).
+
 ## Run it
 
 Static page, no build step: open `index.html`, or serve the folder with any static host.
